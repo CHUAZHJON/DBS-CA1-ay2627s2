@@ -58,11 +58,18 @@ CREATE TABLE public.review (
 --  * ON DELETE CASCADE on review_id: a comment cannot exist without
 --    its review, so deleting a review deletes all of its comments
 --    (also a brief requirement for delete_review).
---  * ON DELETE CASCADE on parent_comment_id: deleting a comment also
---    deletes its replies. SET NULL was rejected because it would turn
---    the replies into top-level comments - and a review author's reply
---    would then become a top-level comment on their own review, which
---    the business rules do not allow.
+--  * is_deleted (graceful removal): if a comment that has replies is
+--    deleted, delete_comment only marks it is_deleted = TRUE and removes
+--    its text. It is shown as "[This comment has been deleted]" and the
+--    replies of other members stay in the conversation. A comment with
+--    no replies is deleted for real.
+--  * ON DELETE CASCADE on parent_comment_id: a reply cannot exist
+--    without the comment it answers, so if a parent row is removed,
+--    its replies go too (safety net; delete_comment normally keeps a
+--    parent that has replies, see is_deleted). SET NULL was rejected
+--    because it would turn replies into top-level comments - and a
+--    review author's reply would then become a top-level comment on
+--    their own review, which the business rules do not allow.
 --  * Rules that depend on who is calling are checked in the stored
 --    procedures: the review author cannot post a top-level comment on
 --    their own review, a reply must be on the same review as the
@@ -75,6 +82,7 @@ CREATE TABLE public.comment (
     member_id         INTEGER   NOT NULL,
     parent_comment_id INTEGER,
     comment_text      TEXT      NOT NULL,
+    is_deleted        BOOLEAN   NOT NULL DEFAULT FALSE,
     created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_comment_review FOREIGN KEY (review_id)
